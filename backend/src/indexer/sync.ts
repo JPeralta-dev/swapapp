@@ -29,13 +29,12 @@ export async function main(): Promise<{
     const [lastBlockInLocal] = await db.select().from(blocks).where(eq(blocks.blockNumber, lastBlock)) // aqui deberia buscar por el swap?
     // aca estoy buscnado un mismo numero y solo esta confiando en la base de datos pero y si no esta
     // 
-    const lastBlockInNetwork = await client.getBlock({ blockNumber: lastBlock + 1n })
-    if (lastBlockInLocal) {
+    const nextBlockInNetwork = await client.getBlock({ blockNumber: lastBlock + 1n })
 
-        if (lastBlockInLocal.parentHash !== lastBlockInNetwork.parentHash) {
-            return
-        }
+    if (lastBlockInLocal && lastBlockInLocal.blockHash !== nextBlockInNetwork.parentHash) {
+        return
     }
+
 
 
 
@@ -97,27 +96,27 @@ export async function main(): Promise<{
 
         if (logs.length === 0 || !transactions) {
             await tx
-            .insert(syncState)
-            .values({
-                id: "swapapp_indexer",
-                lastIndexedBlock: maxNumberBlock,
-                updatedAt: new Date()
-            })
-            .onConflictDoUpdate({
-                target: syncState.id,
-                set: {
+                .insert(syncState)
+                .values({
+                    id: "swapapp_indexer",
                     lastIndexedBlock: maxNumberBlock,
                     updatedAt: new Date()
-                }
-            })
+                })
+                .onConflictDoUpdate({
+                    target: syncState.id,
+                    set: {
+                        lastIndexedBlock: maxNumberBlock,
+                        updatedAt: new Date()
+                    }
+                })
 
             await tx
                 .insert(blocks)
                 .values([{
-                    blockNumber: lastBlockInNetwork.number,
-                    blockHash:lastBlockInNetwork.hash ,
-                    parentHash: lastBlockInNetwork.parentHash,
-                    timestamp: new Date(Number(lastBlockInNetwork.timestamp) * 1000)
+                    blockNumber: nextBlockInNetwork.number,
+                    blockHash: nextBlockInNetwork.hash,
+                    parentHash: nextBlockInNetwork.parentHash,
+                    timestamp: new Date(Number(nextBlockInNetwork.timestamp) * 1000)
                 }])
             return
         };
@@ -148,6 +147,7 @@ export async function main(): Promise<{
                     updatedAt: new Date()
                 }
             })
+        
 
         return Promise.all([block, swap, sync])
     })
