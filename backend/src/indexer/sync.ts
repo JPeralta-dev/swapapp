@@ -1,7 +1,7 @@
 import { parseAbiItem } from "viem";
 import { client } from "../blockchain/client.js";
 import env from "../config/env.js";
-import { eq } from "drizzle-orm";
+import { desc, eq, gt } from "drizzle-orm";
 import { blocks, swaps, syncState } from "../db/schemas.js";
 import { db } from "../db/index.js";
 import { uuidv7 } from "uuidv7"
@@ -38,22 +38,31 @@ export async function main(): Promise<{
          * Haces un log avisando: console.warn("⚠️ Reorg detectado en bloque X. Rebobinando estado...");
          *  */
 
+
         await db.transaction(async (tx) => {
+
+            const [commonAntesesor] = await tx.select().from(blocks)
+                .where(eq(blocks.blockHash, nextBlockInNetwork.parentHash))
+                .orderBy(desc(blocks.blockNumber)) 
+            
+            const common = commonAntesesor ? commonAntesesor.blockNumber : env.START_BLOCK
+            
             await tx
                 .delete(swaps)
-                .where(eq(swaps.blockNumber, lastBlockInLocal.blockNumber))
-            
+                .where(gt(swaps.blockNumber, common))
+
             await tx
                 .delete(blocks)
-                .where(eq(blocks.blockNumber, lastBlockInLocal.blockNumber))
-            
+                .where(gt(swaps.blockNumber, common))
+
             await tx
                 .update(syncState)
-            .set({ updatedAt: new Date(), lastIndexedBlock: lastBlockInLocal.blockNumber - 1n })
+                .set({ updatedAt: new Date(), lastIndexedBlock: lastBlockInLocal.blockNumber - 1n })
+                .where(eq(syncState.id, "swapapp_indexer"))
         })
 
         console.warn(`⚠️ Reorg detectado en bloque ${lastBlockInLocal.blockNumber}. Rebobinando estado...`)
-
+        return { isCatchUp: false }
     }
 
 
@@ -70,8 +79,8 @@ export async function main(): Promise<{
     // importante regla: cada transaccion puede estar un un bloque es decir si 10 transaccione eestan en un nbloque
     // la promesa siguiente lo que va hacer es 10 peticiones.
 
-    const uniqueBlocks = [...new Set(logs.map((nBlock) => nBlock.blockNumber))] // vamos a investigarlo a nivel profundo 
-
+    const uniqueBlocks = [...new Set(logs.map((nBlock) => nBlock.blockNumber) )] // vamos a investigarlo a nivel profundo 
+    uniqueBlocks.push(toBlock)
     /// con esto se supone que esta listo 
 
     const arrayBlocks = await Promise.all(uniqueBlocks.map(async (val) => {
@@ -114,33 +123,6 @@ export async function main(): Promise<{
     // esta va a ser la transaccion atomica
     await db.transaction(async (tx) => {
 
-
-        if (logs.length === 0 || !transactions) {
-            await tx
-                .insert(syncState)
-                .values({
-                    id: "swapapp_indexer",
-                    lastIndexedBlock: maxNumberBlock,
-                    updatedAt: new Date()
-                })
-                .onConflictDoUpdate({
-                    target: syncState.id,
-                    set: {
-                        lastIndexedBlock: maxNumberBlock,
-                        updatedAt: new Date()
-                    }
-                })
-
-            await tx
-                .insert(blocks)
-                .values([{
-                    blockNumber: nextBlockInNetwork.number,
-                    blockHash: nextBlockInNetwork.hash,
-                    parentHash: nextBlockInNetwork.parentHash,
-                    timestamp: new Date(Number(nextBlockInNetwork.timestamp) * 1000)
-                }])
-            return
-        };
 
         const block = tx
             .insert(blocks)
