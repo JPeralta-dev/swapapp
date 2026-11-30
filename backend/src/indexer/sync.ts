@@ -38,7 +38,7 @@ export async function main(): Promise<{
          * Haces un log avisando: console.warn("⚠️ Reorg detectado en bloque X. Rebobinando estado...");
          *  */
 
-        db.transaction(async (tx) => {
+        await db.transaction(async (tx) => {
             await tx
                 .delete(swaps)
                 .where(eq(swaps.blockNumber, lastBlockInLocal.blockNumber))
