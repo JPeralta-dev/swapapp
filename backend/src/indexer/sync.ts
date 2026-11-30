@@ -17,7 +17,6 @@ export async function main(): Promise<{
     const [existingBlock] = await db.select().from(syncState).where(eq(syncState.id, "swapapp_indexer")) || env.START_BLOCK
 
 
-
     const lastBlock = existingBlock ? existingBlock.lastIndexedBlock : env.START_BLOCK - 1n
 
     if (currentBlock <= lastBlock) {
