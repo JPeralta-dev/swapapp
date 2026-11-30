@@ -26,7 +26,9 @@ export async function main(): Promise<{
 
     const toBlock = lastBlock - currentBlock > env.MAX_BLOCK_RANGE ? lastBlock + env.MAX_BLOCK_RANGE - 1n : currentBlock
 
-    const [lastBlockInLocal] = await db.select().from(blocks).where(eq(blocks.blockNumber, lastBlock))
+    const [lastBlockInLocal] = await db.select().from(blocks).where(eq(blocks.blockNumber, lastBlock)) // aqui deberia buscar por el swap?
+    // aca estoy buscnado un mismo numero y solo esta confiando en la base de datos pero y si no esta?
+    // 
     
     const lastBlockInNetwork = await client.getBlock({blockNumber: lastBlock + 1n })
     
