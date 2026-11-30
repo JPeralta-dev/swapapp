@@ -32,7 +32,28 @@ export async function main(): Promise<{
     const nextBlockInNetwork = await client.getBlock({ blockNumber: lastBlock + 1n })
 
     if (lastBlockInLocal && lastBlockInLocal.blockHash !== nextBlockInNetwork.parentHash) {
-        return
+        /**
+         * Borras de tu base de datos los datos del bloque corrupto: DELETE FROM swaps WHERE blockNumber >= bloqueCorrupto; DELETE FROM blocks WHERE blockNumber >= bloqueCorrupto;
+         * Retrocedes el checkpoint: UPDATE syncState SET lastIndexedBlock = bloqueCorrupto - 1n;
+         * Haces un log avisando: console.warn("⚠️ Reorg detectado en bloque X. Rebobinando estado...");
+         *  */
+
+        db.transaction(async (tx) => {
+            await tx
+                .delete(swaps)
+                .where(eq(swaps.blockNumber, lastBlockInLocal.blockNumber))
+            
+            await tx
+                .delete(blocks)
+                .where(eq(blocks.blockNumber, lastBlockInLocal.blockNumber))
+            
+            await tx
+                .update(syncState)
+            .set({ updatedAt: new Date(), lastIndexedBlock: lastBlockInLocal.blockNumber - 1n })
+        })
+
+        console.warn(`⚠️ Reorg detectado en bloque ${lastBlockInLocal.blockNumber}. Rebobinando estado...`)
+
     }
 
 
@@ -147,7 +168,7 @@ export async function main(): Promise<{
                     updatedAt: new Date()
                 }
             })
-        
+
 
         return Promise.all([block, swap, sync])
     })
