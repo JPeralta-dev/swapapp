@@ -18,6 +18,11 @@ docs/
 # Node / Backend
 node_modules/
 dist/
-build/
-.atl/
-.serena/
+build/
+.agents
+.atl
+.codex
+.codegraph
+.engram
+.serena
+.impeccable
