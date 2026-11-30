@@ -24,18 +24,22 @@ export async function main(): Promise<{
         return;
     }
 
-    const toBlock = lastBlock - currentBlock > env.MAX_BLOCK_RANGE ? lastBlock + env.MAX_BLOCK_RANGE - 1n : currentBlock
+    const toBlock = currentBlock - lastBlock > env.MAX_BLOCK_RANGE ? lastBlock + env.MAX_BLOCK_RANGE - 1n : currentBlock
 
     const [lastBlockInLocal] = await db.select().from(blocks).where(eq(blocks.blockNumber, lastBlock)) // aqui deberia buscar por el swap?
-    // aca estoy buscnado un mismo numero y solo esta confiando en la base de datos pero y si no esta?
+    // aca estoy buscnado un mismo numero y solo esta confiando en la base de datos pero y si no esta
     // 
-    
-    const lastBlockInNetwork = await client.getBlock({blockNumber: lastBlock + 1n })
-    
-    if (lastBlockInLocal.parentHash !== lastBlockInNetwork.parentHash) {
-        return
+    const lastBlockInNetwork = await client.getBlock({ blockNumber: lastBlock + 1n })
+    if (lastBlockInLocal) {
+
+        if (lastBlockInLocal.parentHash !== lastBlockInNetwork.parentHash) {
+            return
+        }
     }
-    
+
+
+
+
     const logs = await client.getLogs({
         address: env.SWAPAPP_CONTRACT_ADDRESS, //contrato que vamos a estar observando
         event: parseAbiItem('event SwapToken(address indexed fromUser, address indexed tokenIn, address indexed tokenOut, uint256 amountIn, uint256 amountOut)'), // evento que vamos a observer
@@ -86,16 +90,35 @@ export async function main(): Promise<{
     const cleanTransactions = transactions.filter((t): t is NonNullable<typeof t> => t !== undefined); // sagrada para quitar undefined
 
 
-    const maxNumberBlock = arrayBlocks.reduce((max, block) => block.blockNumber > max ? block.blockNumber : max, currentBlock)
+    const maxNumberBlock = arrayBlocks.reduce((max, block) => block.blockNumber > max ? block.blockNumber : max, toBlock)
     // esta va a ser la transaccion atomica
     await db.transaction(async (tx) => {
 
 
         if (logs.length === 0 || !transactions) {
             await tx
-                .update(syncState)
-                .set({ updatedAt: new Date(), lastIndexedBlock: currentBlock })
-                .where(eq(syncState.id, "swapapp_indexer"))
+            .insert(syncState)
+            .values({
+                id: "swapapp_indexer",
+                lastIndexedBlock: maxNumberBlock,
+                updatedAt: new Date()
+            })
+            .onConflictDoUpdate({
+                target: syncState.id,
+                set: {
+                    lastIndexedBlock: maxNumberBlock,
+                    updatedAt: new Date()
+                }
+            })
+
+            await tx
+                .insert(blocks)
+                .values([{
+                    blockNumber: lastBlockInNetwork.number,
+                    blockHash:lastBlockInNetwork.hash ,
+                    parentHash: lastBlockInNetwork.parentHash,
+                    timestamp: new Date(Number(lastBlockInNetwork.timestamp) * 1000)
+                }])
             return
         };
 
