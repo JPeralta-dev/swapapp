@@ -38,22 +38,31 @@ export async function main(): Promise<{
          * Haces un log avisando: console.warn("⚠️ Reorg detectado en bloque X. Rebobinando estado...");
          *  */
 
+        const localBlocks = await db.select().from(blocks).orderBy(desc(blocks.blockNumber));
+        let commonAncestor = env.START_BLOCK - 1n
+
+
+        for (const localBlock of localBlocks) {
+            // para comprender esto es mejor decir, que lo que estmaos buscnaod es que cual fue el ultimo bloque
+            // que cohinciden tanto el base de datos como en la red con respecto a su hash 
+            // cuestion es que estamos preguntano el mismo bloque?? 
+            const lastBlockNetwork = await client.getBlock({ blockNumber: localBlock.blockNumber })
+            if (lastBlockNetwork.hash === localBlock.parentHash) {
+                commonAncestor = localBlock.blockNumber
+                break
+            }
+        }
 
         await db.transaction(async (tx) => {
 
-            const [commonAntesesor] = await tx.select().from(blocks)
-                .where(eq(blocks.blockHash, nextBlockInNetwork.parentHash))
-                .orderBy(desc(blocks.blockNumber))
-
-            const common = commonAntesesor ? commonAntesesor.blockNumber : env.START_BLOCK
 
             await tx
                 .delete(swaps)
-                .where(gt(swaps.blockNumber, common))
+                .where(gt(swaps.blockNumber, commonAncestor))
 
             await tx
                 .delete(blocks)
-                .where(gt(blocks.blockNumber, common))
+                .where(gt(blocks.blockNumber, commonAncestor))
 
             await tx
                 .update(syncState)
