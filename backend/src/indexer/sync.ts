@@ -47,7 +47,7 @@ export async function main(): Promise<{
             // que cohinciden tanto el base de datos como en la red con respecto a su hash 
             // cuestion es que estamos preguntano el mismo bloque?? 
             const lastBlockNetwork = await client.getBlock({ blockNumber: localBlock.blockNumber })
-            if (lastBlockNetwork.hash === localBlock.parentHash) {
+            if (lastBlockNetwork.hash === localBlock.blockHash) {
                 commonAncestor = localBlock.blockNumber
                 break
             }
@@ -66,7 +66,7 @@ export async function main(): Promise<{
 
             await tx
                 .update(syncState)
-                .set({ updatedAt: new Date(), lastIndexedBlock: lastBlockInLocal.blockNumber - 1n })
+                .set({ updatedAt: new Date(), lastIndexedBlock: commonAncestor })
                 .where(eq(syncState.id, "swapapp_indexer"))
         })
 
@@ -139,7 +139,7 @@ export async function main(): Promise<{
             .onConflictDoNothing()
             .returning()
 
-        if (transactions.length > 1) {
+        if (cleanTransactions.length > 1) {
             await tx
                 .insert(swaps)
                 .values(cleanTransactions)
