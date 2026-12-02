@@ -1,5 +1,9 @@
+import { client } from './blockchain/client.js';
+import env from './config/env.js';
 import { db } from './db/index.js';
-import { main } from './indexer/sync.js';
+import { BlockchainViemAdapter } from './indexer/blockchain-repository.js';
+import { PostgresRepositoryAdapter } from './indexer/postgres-repository.js';
+import { syncBatch } from './indexer/sync.js';
 
 function sleep(ms: number) {
     return new Promise((resolve) => {
@@ -25,7 +29,10 @@ let consecutiveError = 0
 while (isRunning) {
 
     try {
-        const result = await main()
+        const clientBlockchainInstace = new BlockchainViemAdapter(client)
+        const dbPostgresInstance = new PostgresRepositoryAdapter(db)
+        
+        const result = await syncBatch({client: clientBlockchainInstace, repo: dbPostgresInstance, config: env })
         if (result?.isCatchUp) {
             await sleep(POLL_INTERVAL_MS)
         }

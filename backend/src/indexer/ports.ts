@@ -1,3 +1,5 @@
+import env from "../config/env.js";
+
 export type SwapRecord = {
     id: string;
     txHash: `0x${string}`;
@@ -19,12 +21,7 @@ export type IndexedBlock = {
 }
 
 
-
-export type IndexerConfig = {
-    SWAPAPP_CONTRACT_ADDRESS: `0x${string}`;
-    START_BLOCK: bigint;
-    MAX_BLOCK_RANGE: bigint;
-}
+export type IndexerConfig = Omit<typeof env,"DATABASE_URL" | "RPC_URL" >
 
 export interface IndexerRepository {
     getLastIndexedBlock(): Promise<bigint | null>

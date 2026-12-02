@@ -1,5 +1,4 @@
 import { parseAbiItem } from "viem";
-import env from "../config/env.js";
 import { uuidv7 } from "uuidv7"
 import { BlockchainClient, IndexerConfig, IndexerRepository } from "./ports.js";
 
@@ -18,14 +17,14 @@ export async function syncBatch(deps: {
     // Y donde antes usabas env.START_BLOCK / env.MAX_BLOCK_RANGE, usas config.START_BLOCK / config.MAX_BLOCK_RANGE
     const currentBlock = await client.getBlockNumber()
     const existingBlock = await repo.getLastIndexedBlock()
-    const lastBlock = existingBlock ? existingBlock : env.START_BLOCK - 1n
+    const lastBlock = existingBlock ? existingBlock : config.START_BLOCK - 1n
 
     if (currentBlock <= lastBlock) {
         console.log(`Al día con la blockchain (Bloque ${currentBlock}). Esperando...`);
         return;
     }
 
-    const toBlock = currentBlock - lastBlock > env.MAX_BLOCK_RANGE ? lastBlock + env.MAX_BLOCK_RANGE : currentBlock
+    const toBlock = currentBlock - lastBlock > config.MAX_BLOCK_RANGE ? lastBlock + config.MAX_BLOCK_RANGE : currentBlock
 
     const lastBlockInLocal = await repo.getBlock(lastBlock) // aqui deberia buscar por el swap?
     // aca estoy buscnado un mismo numero y solo esta confiando en la base de datos pero y si no esta
@@ -40,7 +39,7 @@ export async function syncBatch(deps: {
          *  */
 
         const localBlocks = await repo.getBlocksDesc()
-        let commonAncestor = env.START_BLOCK - 1n
+        let commonAncestor = config.START_BLOCK - 1n
 
         for (const localBlock of localBlocks) {
             // para comprender esto es mejor decir, que lo que estmaos buscnaod es que cual fue el ultimo bloque
@@ -64,7 +63,7 @@ export async function syncBatch(deps: {
 
 
     const logs = await client.getLogs({
-        address: env.SWAPAPP_CONTRACT_ADDRESS, //contrato que vamos a estar observando
+        address: config.SWAPAPP_CONTRACT_ADDRESS, //contrato que vamos a estar observando
         event: parseAbiItem('event SwapToken(address indexed fromUser, address indexed tokenIn, address indexed tokenOut, uint256 amountIn, uint256 amountOut)'), // evento que vamos a observer
         fromBlock: lastBlock + 1n,
         toBlock

@@ -3,7 +3,7 @@ import { blocks, swaps, syncState } from "../db/schemas.js"
 import { IndexedBlock, IndexerRepository, SwapRecord } from "./ports.js"
 import { desc, eq, gt } from "drizzle-orm";
 
-export class postgresRepositoryAdapter implements IndexerRepository {
+export class PostgresRepositoryAdapter implements IndexerRepository {
 
     constructor(private db: typeof dbInstance) { }
 
