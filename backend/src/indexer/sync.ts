@@ -1,8 +1,5 @@
 import { parseAbiItem } from "viem";
 import env from "../config/env.js";
-import { desc, eq, gt } from "drizzle-orm";
-import { blocks, swaps, syncState } from "../db/schemas.js";
-import { db } from "../db/index.js";
 import { uuidv7 } from "uuidv7"
 import { BlockchainClient, IndexerConfig, IndexerRepository } from "./ports.js";
 
@@ -56,7 +53,7 @@ export async function syncBatch(deps: {
             }
         }
 
-        // aqui va a la base de adtos
+        await repo.rollbackTo(commonAncestor)
 
         console.warn(`⚠️ Reorg detectado en bloque ${lastBlockInLocal.blockNumber}. Rebobinando estado...`)
         return { isCatchUp: false }
@@ -83,11 +80,11 @@ export async function syncBatch(deps: {
     const arrayBlocks = await Promise.all(uniqueBlocks.map(async (val) => {
         const block = await client.getBlock({ blockNumber: val })  // esto consulta los bloques
         return {
-            blockNumber: val,
+            blockNumber: val as bigint,
             blockHash: block.hash,
             parentHash: block.parentHash,
-            timestamp: block.timestamp
-        }
+            timestamp: new Date(Number(block.timestamp) * 1000)
+        } 
     }))
 
     // hacemos un mapa para una busqueda mas rapida
@@ -114,8 +111,9 @@ export async function syncBatch(deps: {
     const cleanTransactions = transactions.filter((t): t is NonNullable<typeof t> => t !== undefined); // sagrada para quitar undefined
 
     // esta va a ser la transaccion atomica
-    
 
+    await repo.saveBatch({blocks: arrayBlocks, swaps: cleanTransactions, toBlock })
+    
     return { isCatchUp: toBlock >= currentBlock }
 
     
