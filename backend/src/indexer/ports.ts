@@ -19,10 +19,10 @@ type IndexedBlock = {
 }
 
 type indexerConfig = {
-    
+
 }
 
-interface indexerRepository {
+export interface indexerRepository {
     getLastIndexedBlock(): Promise<bigint | null>
     getBlock(blockNumber: bigint): Promise<IndexedBlock | null>
     getBlocksDesc(): Promise<IndexedBlock[]>

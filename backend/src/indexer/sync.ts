@@ -126,41 +126,9 @@ export async function main(): Promise<{
     const cleanTransactions = transactions.filter((t): t is NonNullable<typeof t> => t !== undefined); // sagrada para quitar undefined
 
     // esta va a ser la transaccion atomica
-    await db.transaction(async (tx) => {
-
-
-        await tx
-            .insert(blocks)
-            .values(arrayBlocks.map(block => ({ ...block, timestamp: new Date(Number(block.timestamp) * 1000) })))
-            .onConflictDoNothing()
-            .returning()
-
-        if (cleanTransactions.length > 0) {
-            await tx
-                .insert(swaps)
-                .values(cleanTransactions)
-                .onConflictDoNothing() // idempotente
-                .returning()
-        }
-
-        await tx
-            .insert(syncState)
-            .values({
-                id: "swapapp_indexer",
-                lastIndexedBlock: toBlock,
-                updatedAt: new Date()
-            })
-            .onConflictDoUpdate({
-                target: syncState.id,
-                set: {
-                    lastIndexedBlock: toBlock,
-                    updatedAt: new Date()
-                }
-            })
-
-
-    })
+    
 
     return { isCatchUp: toBlock >= currentBlock }
 
 }
+
