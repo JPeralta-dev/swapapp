@@ -35,7 +35,7 @@ while (isRunning) {
             await sleep(POLL_INTERVAL_MS)
         }
         consecutiveError = 0
-    } catch (error) {
+    } catch (error) { 
         errorTasks.push(error)
         consecutiveError += 1
         if (consecutiveError >= 3) {

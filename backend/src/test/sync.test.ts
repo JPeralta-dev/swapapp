@@ -1,110 +1,207 @@
-import { BlockchainClient, IndexedBlock, IndexerRepository, SwapRecord } from "../indexer/ports.js";
+import type {
+    BlockchainClient,
+    IndexedBlock,
+    IndexerConfig,
+    IndexerRepository,
+    SwapRecord,
+} from "../indexer/ports.js";
+
+type FakeBlock = {
+    number: bigint;
+    hash: `0x${string}`;
+    parentHash: `0x${string}`;
+    timestamp: bigint;
+};
+
+type FakeSwapLog = {
+    address: `0x${string}`;
+    blockNumber: bigint;
+    transactionHash: `0x${string}`;
+    logIndex: number;
+    args: {
+        fromUser: `0x${string}`;
+        tokenIn: `0x${string}`;
+        tokenOut: `0x${string}`;
+        amountIn: bigint;
+        amountOut: bigint;
+    };
+};
+
+const CONTRACT_ADDRESS = "0x1111111111111111111111111111111111111111" as const;
+
+const makeConfig = (overrides: Partial<IndexerConfig> = {}): IndexerConfig => ({
+    SWAPAPP_CONTRACT_ADDRESS: CONTRACT_ADDRESS,
+    START_BLOCK: 100n,
+    MAX_BLOCK_RANGE: 10n,
+    ...overrides,
+});
+
+const makeHash = (blockNumber: bigint, branchPrefix = "aa"): `0x${string}` => {
+    const safeNum = blockNumber < 0n ? 0n : blockNumber;
+    return `0x${branchPrefix}${safeNum.toString(16).padStart(62, "0")}`;
+};
+
+/** Genera una cadena válida donde cada bloque enlaza su parentHash con el hash anterior */
+const makeChain = (
+    fromBlock: bigint,
+    toBlock: bigint,
+    branchPrefix = "aa"
+): FakeBlock[] => {
+    const chain: FakeBlock[] = [];
+    for (let n = fromBlock; n <= toBlock; n++) {
+        chain.push({
+            number: n,
+            hash: makeHash(n, branchPrefix),
+            parentHash: makeHash(n - 1n, branchPrefix),
+            timestamp: 1_700_000_000n + n * 12n,
+        });
+    }
+    return chain;
+};
+
+/** Crea un fork para probar reorgs conservando la cadena original hasta commonAncestor */
+const makeFork = (
+    baseChain: FakeBlock[],
+    commonAncestor: bigint,
+    newHead: bigint,
+    forkPrefix = "bb"
+): FakeBlock[] => {
+    const intact = baseChain.filter((b) => b.number <= commonAncestor);
+    const forkBlocks: FakeBlock[] = [];
+
+    for (let n = commonAncestor + 1n; n <= newHead; n++) {
+        const parentHash =
+            n === commonAncestor + 1n
+                ? intact.at(-1)!.hash
+                : makeHash(n - 1n, forkPrefix);
+
+        forkBlocks.push({
+            number: n,
+            hash: makeHash(n, forkPrefix),
+            parentHash,
+            timestamp: 1_700_000_000n + n * 12n,
+        });
+    }
+    return [...intact, ...forkBlocks];
+};
+
+/** Crea un log de SwapToken con valores válidos por defecto (solo sobreescribes lo que necesites) */
+const makeSwapLog = (
+    overrides: Partial<FakeSwapLog> & { blockNumber: bigint }
+): FakeSwapLog => ({
+    address: CONTRACT_ADDRESS,
+    transactionHash: makeHash(overrides.blockNumber * 1000n + BigInt(overrides.logIndex ?? 0), "ff"),
+    logIndex: 0,
+    args: {
+        fromUser: "0x2222222222222222222222222222222222222222",
+        tokenIn: "0x3333333333333333333333333333333333333333",
+        tokenOut: "0x4444444444444444444444444444444444444444",
+        amountIn: 1_000_000_000_000_000_000n,
+        amountOut: 2_500_000_000n,
+    },
+    ...overrides,
+});
+
+/** Convierte un FakeBlock a IndexedBlock por si necesitas pre-cargar el repo directo */
+const toIndexedBlock = (b: FakeBlock): IndexedBlock => ({
+    blockNumber: b.number,
+    blockHash: b.hash,
+    parentHash: b.parentHash,
+    timestamp: new Date(Number(b.timestamp) * 1000),
+});
 
 class InMemoryIndexerRepository implements IndexerRepository {
-    private lastIndexedBlock: bigint | null
-    private blocks: Map<bigint, IndexedBlock>
-    private swapp: Map<string, SwapRecord>
+    public lastIndexedBlock: bigint | null;
+    public blocks: Map<bigint, IndexedBlock>;
+    public swaps: Map<string, SwapRecord>;
 
-    constructor() {
-        this.blocks = new Map()
-        this.swapp = new Map()
-        this.lastIndexedBlock = null
+    constructor(initial?: {
+        lastIndexedBlock?: bigint | null;
+        blocks?: IndexedBlock[];
+        swaps?: SwapRecord[];
+    }) {
+        this.lastIndexedBlock = initial?.lastIndexedBlock ?? null;
+        this.blocks = new Map((initial?.blocks ?? []).map((b) => [b.blockNumber, b]));
+        this.swaps = new Map(
+            (initial?.swaps ?? []).map((s) => [`${s.txHash}:${s.logIndex}`, s])
+        );
     }
 
-    getLastIndexedBlock(): Promise<bigint | null> {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                resolve(this.lastIndexedBlock)
-            }, 2000)
-        })
-    }
-    getBlock(blockNumber: bigint): Promise<IndexedBlock | null> {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                resolve(this.blocks.get(blockNumber) ?? null)
-            }, 2000)
-        })
-    }
-    getBlocksDesc(): Promise<IndexedBlock[]> {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                const result = [...this.blocks.values()].sort((a, b) => Number(b.blockNumber) - Number(a.blockNumber))
-                resolve(result)
-            }, 2000)
-        })
-    }
-    rollbackTo(commonAncestor: bigint): Promise<void> {
-        return new Promise((resolve) => {
-            for (const [key, value] of this.blocks) {
-                if (value.blockNumber > commonAncestor) {
-                    this.blocks.delete(key)
-                }
-            }
-
-            for (const [key, value] of this.swapp) {
-                if (value.blockNumber > commonAncestor) {
-                    this.swapp.delete(key)
-                }
-            }
-
-            this.lastIndexedBlock = commonAncestor
-
-            resolve
-
-        })
-    }
-    saveBatch(params: { blocks: IndexedBlock[]; swaps: SwapRecord[]; toBlock: bigint; }): Promise<void> {
-        return new Promise((resolve) => {
-            params.blocks.forEach((value) => {
-                this.blocks.set(value.blockNumber, value)
-            })
-
-            params.swaps.forEach((value) => {
-                this.swapp.set(`${value.txHash}:${value.logIndex}`, value)
-            })
-
-
-            this.lastIndexedBlock = params.toBlock
-        })
+    async getLastIndexedBlock(): Promise<bigint | null> {
+        return this.lastIndexedBlock;
     }
 
+    async getBlock(blockNumber: bigint): Promise<IndexedBlock | null> {
+        return this.blocks.get(blockNumber) ?? null;
+    }
+
+    async getBlocksDesc(): Promise<IndexedBlock[]> {
+        return [...this.blocks.values()].sort((a, b) =>
+            b.blockNumber > a.blockNumber ? 1 : b.blockNumber < a.blockNumber ? -1 : 0
+        );
+    }
+
+    async rollbackTo(commonAncestor: bigint): Promise<void> {
+        for (const [key, value] of this.blocks) {
+            if (value.blockNumber > commonAncestor) this.blocks.delete(key);
+        }
+        for (const [key, value] of this.swaps) {
+            if (value.blockNumber > commonAncestor) this.swaps.delete(key);
+        }
+        this.lastIndexedBlock = commonAncestor;
+    }
+
+    async saveBatch(params: {
+        blocks: IndexedBlock[];
+        swaps: SwapRecord[];
+        toBlock: bigint;
+    }): Promise<void> {
+        params.blocks.forEach((b) => this.blocks.set(b.blockNumber, b));
+        params.swaps.forEach((s) => this.swaps.set(`${s.txHash}:${s.logIndex}`, s));
+        this.lastIndexedBlock = params.toBlock;
+    }
 }
 
-
 class FakeBlockchainClient implements BlockchainClient {
-    private headBlock: bigint
-    private blocks: Map<bigint, { number: bigint, hash: `0x${string}`, parentHash: `0x${string}`, timestamp: bigint }>
-    private logs: any[]
+    public headBlock: bigint;
+    public blocks: Map<bigint, FakeBlock>;
+    public logs: FakeSwapLog[];
 
-    constructor () {
-        this.headBlock = 0n
-        this.blocks = new Map()
-        this.logs = []
+    constructor(initial?: { chain?: FakeBlock[]; logs?: FakeSwapLog[]; headBlock?: bigint }) {
+        const chain = initial?.chain ?? [];
+        this.blocks = new Map(chain.map((b) => [b.number, b]));
+        this.logs = initial?.logs ?? [];
+        this.headBlock = initial?.headBlock ?? chain.at(-1)?.number ?? 0n;
     }
-    
-    getBlockNumber(): Promise<bigint> {
-        return new Promise((resolve) => {
-            resolve(this.headBlock)
-        })
+
+    /** Útil para simular que la red avanza o sufre un reorg entre dos llamadas a syncBatch */
+    setChain(chain: FakeBlock[], logs: FakeSwapLog[] = this.logs) {
+        this.blocks = new Map(chain.map((b) => [b.number, b]));
+        this.logs = logs;
+        this.headBlock = chain.at(-1)?.number ?? 0n;
     }
-    getBlock(args: { blockNumber: bigint; }): Promise<{ number: bigint; hash: `0x${string}`; parentHash: `0x${string}`; timestamp: bigint; }> {
-        return new Promise((resolve) => {
-            resolve(this.blocks.get(args.blockNumber)!)
-        })
+
+    async getBlockNumber(): Promise<bigint> {
+        return this.headBlock;
     }
-    getLogs(args: { address: `0x${string}`; event: any; fromBlock: bigint; toBlock: bigint; }): Promise<any[]> {
-        return new Promise((resolve) => {
-            const result = this.logs.filter((value) => {
-                if (args.address === value.adress &&
-                    args.event === value.event &&
-                    args.fromBlock >= value.blockNumber &&
-                    args.toBlock <= value.blockNumber
-                ) {
-                    return value
-                }
-            })
-            resolve(result)
-        })
+
+    async getBlock(args: { blockNumber: bigint }): Promise<FakeBlock> {
+        const block = this.blocks.get(args.blockNumber);
+        if (!block) throw new Error(`FakeBlockchainClient: block ${args.blockNumber} not seeded`);
+        return block;
     }
-    
+
+    async getLogs(args: {
+        address: `0x${string}`;
+        event: any;
+        fromBlock: bigint;
+        toBlock: bigint;
+    }): Promise<FakeSwapLog[]> {
+        return this.logs.filter(
+            (log) =>
+                log.address.toLowerCase() === args.address.toLowerCase() &&
+                log.blockNumber >= args.fromBlock &&
+                log.blockNumber <= args.toBlock
+        );
+    }
 }
