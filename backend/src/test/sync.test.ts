@@ -161,8 +161,15 @@ class InMemoryIndexerRepository implements IndexerRepository {
         swaps: SwapRecord[];
         toBlock: bigint;
     }): Promise<void> {
-        params.blocks.forEach((b) => this.blocks.set(b.blockNumber, b));
-        params.swaps.forEach((s) => this.swaps.set(`${s.txHash}:${s.logIndex}`, s));
+        params.blocks.forEach((b) => {
+            if (this.blocks.has(b.blockNumber)) {
+                this.blocks.set(b.blockNumber, b)
+            }
+        });
+
+
+        params.swaps.forEach((s) => { if (this.swaps.has(`${s.txHash}:${s.logIndex}`)) { this.swaps.set(`${s.txHash}:${s.logIndex}`, s) } });
+
         this.lastIndexedBlock = params.toBlock;
     }
 }
@@ -256,7 +263,7 @@ test("cold start and without batch swap", async () => {
     expect(result?.isCatchUp).toBe(true)
 })
 
-test("multi lote and verify if can have current swap",async () => {
+test("multi lote and verify if can have current swap", async () => {
     const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
     const client = new FakeBlockchainClient({
         chain: makeChain(100n, 107n),
@@ -278,13 +285,25 @@ test("multi lote and verify if can have current swap",async () => {
 
     const lapsFinal = await syncBatch({ client, repo, config })
     console.log(lapsFinal);
-    
-   expect(lapsFinal?.isCatchUp).toBe(undefined)
+
+    expect(lapsFinal?.isCatchUp).toBe(undefined)
 })
-// test("", () => {
+test("Reorg multi-bloque + rollback", async () => {
+    const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
+    const client = new FakeBlockchainClient({
+        chain: makeChain(100n, 105n),
+        logs: [makeSwapLog({ blockNumber: 101n }), makeSwapLog({ blockNumber: 104n })],
+    })
+    const repo = new InMemoryIndexerRepository();
+
+    const laps1 = await syncBatch({ client, repo, config })
+
+    expect(repo.blocks.size).toBe(2)
+    expect(repo.blocks.has(104n))
+    expect(repo.swaps.size).toBe(2)
 
 
-// })
+})
 // test("", () => {
 
 
