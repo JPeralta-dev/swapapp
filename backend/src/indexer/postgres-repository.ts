@@ -1,5 +1,3 @@
-
-import { requestExecute } from "viem/zksync";
 import { db as dbInstance } from "../db/index.js"
 import { blocks, swaps, syncState } from "../db/schemas.js"
 import { IndexedBlock, IndexerRepository, SwapRecord } from "./ports.js"
@@ -10,7 +8,7 @@ export class postgresRepositoryAdapter implements IndexerRepository {
     constructor(private db: typeof dbInstance) { }
 
     async getLastIndexedBlock(): Promise<bigint | null> {
-        const [row] = await this.db.select().from(syncState).orderBy(desc(syncState.updatedAt))
+        const [row] = await this.db.select().from(syncState).where(eq(syncState.id,'swapapp_indexer'))
         return row.lastIndexedBlock
     }
     async getBlock(blockNumber: bigint): Promise<IndexedBlock | null> {

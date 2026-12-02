@@ -1,7 +1,6 @@
 import { BlockchainClient } from "./ports.js";
 import { client } from '../blockchain/client.js'
-import { parseAbiItem } from "viem";
-import env from "../config/env.js";
+
 
 export class BlockchainViemAdapter implements BlockchainClient {
     constructor(private clt: typeof client) { }

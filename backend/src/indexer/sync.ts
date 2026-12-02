@@ -1,5 +1,4 @@
 import { parseAbiItem } from "viem";
-import { client } from "../blockchain/client.js";
 import env from "../config/env.js";
 import { desc, eq, gt } from "drizzle-orm";
 import { blocks, swaps, syncState } from "../db/schemas.js";
@@ -21,11 +20,8 @@ export async function syncBatch(deps: {
     // - await repo.saveBatch({ blocks: arrayBlocks, swaps: cleanTransactions, toBlock })
     // Y donde antes usabas env.START_BLOCK / env.MAX_BLOCK_RANGE, usas config.START_BLOCK / config.MAX_BLOCK_RANGE
     const currentBlock = await client.getBlockNumber()
-
-    const [existingBlock] = await db.select().from(syncState).where(eq(syncState.id, "swapapp_indexer"))
-
-
-    const lastBlock = existingBlock ? existingBlock.lastIndexedBlock : env.START_BLOCK - 1n
+    const existingBlock = await repo.getLastIndexedBlock()
+    const lastBlock = existingBlock ? existingBlock : env.START_BLOCK - 1n
 
     if (currentBlock <= lastBlock) {
         console.log(`Al día con la blockchain (Bloque ${currentBlock}). Esperando...`);
@@ -34,7 +30,7 @@ export async function syncBatch(deps: {
 
     const toBlock = currentBlock - lastBlock > env.MAX_BLOCK_RANGE ? lastBlock + env.MAX_BLOCK_RANGE : currentBlock
 
-    const [lastBlockInLocal] = await db.select().from(blocks).where(eq(blocks.blockNumber, lastBlock)) // aqui deberia buscar por el swap?
+    const lastBlockInLocal = await repo.getBlock(lastBlock) // aqui deberia buscar por el swap?
     // aca estoy buscnado un mismo numero y solo esta confiando en la base de datos pero y si no esta
     // 
     const nextBlockInNetwork = await client.getBlock({ blockNumber: lastBlock + 1n })
@@ -46,9 +42,8 @@ export async function syncBatch(deps: {
          * Haces un log avisando: console.warn("⚠️ Reorg detectado en bloque X. Rebobinando estado...");
          *  */
 
-        const localBlocks = await db.select().from(blocks).orderBy(desc(blocks.blockNumber));
+        const localBlocks = await repo.getBlocksDesc()
         let commonAncestor = env.START_BLOCK - 1n
-
 
         for (const localBlock of localBlocks) {
             // para comprender esto es mejor decir, que lo que estmaos buscnaod es que cual fue el ultimo bloque
