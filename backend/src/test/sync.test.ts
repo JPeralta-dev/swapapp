@@ -8,7 +8,7 @@ import type {
 
 import { expect, test } from 'vitest'
 import { syncBatch } from "../indexer/sync.js";
-import { exec } from "node:child_process";
+
 
 
 type FakeBlock = {
@@ -165,20 +165,12 @@ class InMemoryIndexerRepository implements IndexerRepository {
             if (!this.blocks.has(b.blockNumber)) {
                 return this.blocks.set(b.blockNumber, b)
             }
-            
+
         });
         params.swaps.forEach((s) => {
-            console.log(this.swaps.has(`${s.txHash}:${s.logIndex}`));
             if (!this.swaps.has(`${s.txHash}:${s.logIndex}`)) {
-                console.log("No te tengo aunnnn");
-                
-                console.log(this.swaps);
-                
                 return this.swaps.set(`${s.txHash}:${s.logIndex}`, s)
             }
-
-            console.log("Ya tengo todos sin duplicar");
-            
         });
         this.lastIndexedBlock = params.toBlock;
     }
@@ -273,7 +265,7 @@ test("cold start and without batch swap", async () => {
     expect(result?.isCatchUp).toBe(true)
 })
 
-test("multi lote and verify if can have current swap", async () => {
+test("catches up across multiple batches and returns undefined when synced", async () => {
     const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
     const client = new FakeBlockchainClient({
         chain: makeChain(100n, 107n),
@@ -294,11 +286,11 @@ test("multi lote and verify if can have current swap", async () => {
     expect(repo.lastIndexedBlock).toBe(107n)
 
     const lapsFinal = await syncBatch({ client, repo, config })
-    console.log(lapsFinal);
+    
 
     expect(lapsFinal?.isCatchUp).toBe(undefined)
 })
-test("Reorg multi-bloque + rollback", async () => {
+test("detects multi-block reorg, rolls back to common ancestor, and re-indexes fork", async () => {
     const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
     const client = new FakeBlockchainClient({
         chain: makeChain(100n, 105n),
@@ -309,7 +301,7 @@ test("Reorg multi-bloque + rollback", async () => {
     const laps1 = await syncBatch({ client, repo, config })
 
     expect(repo.blocks.size).toBe(2)
-    expect(repo.blocks.has(104n))
+    expect(repo.blocks.has(104n)).toBe(true)
     expect(repo.swaps.size).toBe(2)
 
     client.setChain(makeFork(makeChain(100n, 105n), 102n, 106n))
@@ -318,13 +310,18 @@ test("Reorg multi-bloque + rollback", async () => {
 
     expect(laps2?.isCatchUp).toBe(false)
     expect(repo.blocks.has(104n)).toBe(false)
-    expect(repo.swaps.size).toBe(1) 
+    expect(repo.swaps.size).toBe(1)
     expect(repo.blocks.size).toBe(1)
+    expect(repo.lastIndexedBlock).toBe(101n)
 
     const lapsFinal = await syncBatch({ client, repo, config })
     expect(lapsFinal?.isCatchUp).toBe(true)
     expect(repo.blocks.has(106n)).toBe(true)
     expect(repo.swaps.size).toBe(2)
+
+    const hash = repo.blocks.get(106n)?.blockHash
+
+    expect(hash?.startsWith("0xbb")).toBe(true)
 
 
 })
@@ -333,20 +330,17 @@ test("verify Idempotency", async () => {
     const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
     const client = new FakeBlockchainClient({
         chain: makeChain(100n, 104n),
-        logs: [makeSwapLog({ blockNumber: 102n }), makeSwapLog({ blockNumber: 104n })],
+        logs: [makeSwapLog({ blockNumber: 102n })],
     })
-    const repo = new InMemoryIndexerRepository();
+    const repo = new InMemoryIndexerRepository();   
 
-    const laps1 = await syncBatch({client, repo, config})
-    const [key] = repo.swaps.keys()
-
+    await syncBatch({ client, repo, config })
+    
     expect(repo.swaps.size).toBe(1)
-    
-    console.log(key);
-    
+
     repo.lastIndexedBlock = 99n
 
-    const laps2 = await syncBatch({ client, repo, config })
+    await syncBatch({ client, repo, config })
     expect(repo.swaps.size).toBe(1)
 
 })
