@@ -89,7 +89,7 @@ export async function main(): Promise<{
     // la promesa siguiente lo que va hacer es 10 peticiones.
 
     const uniqueBlocks = [...new Set([...logs.map((nBlock) => nBlock.blockNumber), toBlock])] // vamos a investigarlo a nivel profundo 
-    uniqueBlocks.push(toBlock)
+   
     /// con esto se supone que esta listo 
 
     const arrayBlocks = await Promise.all(uniqueBlocks.map(async (val) => {
@@ -123,12 +123,8 @@ export async function main(): Promise<{
         }
     })
 
-
-
     const cleanTransactions = transactions.filter((t): t is NonNullable<typeof t> => t !== undefined); // sagrada para quitar undefined
 
-
-    const maxNumberBlock = arrayBlocks.reduce((max, block) => block.blockNumber > max ? block.blockNumber : max, toBlock)
     // esta va a ser la transaccion atomica
     await db.transaction(async (tx) => {
 
@@ -139,7 +135,7 @@ export async function main(): Promise<{
             .onConflictDoNothing()
             .returning()
 
-        if (cleanTransactions.length > 1) {
+        if (cleanTransactions.length > 0) {
             await tx
                 .insert(swaps)
                 .values(cleanTransactions)

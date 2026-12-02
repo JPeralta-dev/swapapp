@@ -26,3 +26,5 @@ build/
 .engram
 .serena
 .impeccable
+# Vitest reports and artifacts
+.vitest/
