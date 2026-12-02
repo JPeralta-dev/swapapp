@@ -162,14 +162,24 @@ class InMemoryIndexerRepository implements IndexerRepository {
         toBlock: bigint;
     }): Promise<void> {
         params.blocks.forEach((b) => {
-            if (this.blocks.has(b.blockNumber)) {
-                this.blocks.set(b.blockNumber, b)
+            if (!this.blocks.has(b.blockNumber)) {
+                return this.blocks.set(b.blockNumber, b)
             }
+            
         });
+        params.swaps.forEach((s) => {
+            console.log(this.swaps.has(`${s.txHash}:${s.logIndex}`));
+            if (!this.swaps.has(`${s.txHash}:${s.logIndex}`)) {
+                console.log("No te tengo aunnnn");
+                
+                console.log(this.swaps);
+                
+                return this.swaps.set(`${s.txHash}:${s.logIndex}`, s)
+            }
 
-
-        params.swaps.forEach((s) => { if (this.swaps.has(`${s.txHash}:${s.logIndex}`)) { this.swaps.set(`${s.txHash}:${s.logIndex}`, s) } });
-
+            console.log("Ya tengo todos sin duplicar");
+            
+        });
         this.lastIndexedBlock = params.toBlock;
     }
 }
@@ -302,9 +312,41 @@ test("Reorg multi-bloque + rollback", async () => {
     expect(repo.blocks.has(104n))
     expect(repo.swaps.size).toBe(2)
 
+    client.setChain(makeFork(makeChain(100n, 105n), 102n, 106n))
+
+    const laps2 = await syncBatch({ client, repo, config })
+
+    expect(laps2?.isCatchUp).toBe(false)
+    expect(repo.blocks.has(104n)).toBe(false)
+    expect(repo.swaps.size).toBe(1) 
+    expect(repo.blocks.size).toBe(1)
+
+    const lapsFinal = await syncBatch({ client, repo, config })
+    expect(lapsFinal?.isCatchUp).toBe(true)
+    expect(repo.blocks.has(106n)).toBe(true)
+    expect(repo.swaps.size).toBe(2)
+
 
 })
-// test("", () => {
+test("verify Idempotency", async () => {
 
+    const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
+    const client = new FakeBlockchainClient({
+        chain: makeChain(100n, 104n),
+        logs: [makeSwapLog({ blockNumber: 102n }), makeSwapLog({ blockNumber: 104n })],
+    })
+    const repo = new InMemoryIndexerRepository();
 
-// })
+    const laps1 = await syncBatch({client, repo, config})
+    const [key] = repo.swaps.keys()
+
+    expect(repo.swaps.size).toBe(1)
+    
+    console.log(key);
+    
+    repo.lastIndexedBlock = 99n
+
+    const laps2 = await syncBatch({ client, repo, config })
+    expect(repo.swaps.size).toBe(1)
+
+})
