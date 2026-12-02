@@ -8,6 +8,7 @@ import type {
 
 import { expect, test } from 'vitest'
 import { syncBatch } from "../indexer/sync.js";
+import { exec } from "node:child_process";
 
 
 type FakeBlock = {
@@ -212,15 +213,16 @@ class FakeBlockchainClient implements BlockchainClient {
 
 // lkado de los test compleots
 
-const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
-const client = new FakeBlockchainClient({
-    chain: makeChain(100n, 112n),
-    logs: [makeSwapLog({ blockNumber: 102n })],
-});
-const repo = new InMemoryIndexerRepository();
+
 
 // test 1 
 test("Range Blocks Correctly", async () => {
+    const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
+    const client = new FakeBlockchainClient({
+        chain: makeChain(100n, 112n),
+        logs: [makeSwapLog({ blockNumber: 102n })],
+    });
+    const repo = new InMemoryIndexerRepository();
     const result = await syncBatch({ client, repo, config })
 
     const resultSearchInrepo = await repo.getLastIndexedBlock()
@@ -238,15 +240,47 @@ test("Range Blocks Correctly", async () => {
     expect(repo.blocks.has(104n)).toBe(true)
 })
 
-// test("", () => {
+test("cold start and without batch swap", async () => {
+    const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 10n });
+    const client = new FakeBlockchainClient({
+        chain: makeChain(100n, 105n),
+        logs: [],
+    })
+    const repo = new InMemoryIndexerRepository();
+    expect(repo.lastIndexedBlock).toBe(null)
+    const result = await syncBatch({ client, repo, config })
+    // Con esta condicion primero debe retornar true, debe haber guardado el toBlock tanto el blocks como en synstate, verificar que luego de esto si actualice
+    expect(repo.lastIndexedBlock).toBe(105n)
+    expect(repo.blocks.has(105n)).toBe(true)
+    expect(repo.swaps.size).toBe(0)
+    expect(result?.isCatchUp).toBe(true)
+})
 
+test("multi lote and verify if can have current swap",async () => {
+    const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
+    const client = new FakeBlockchainClient({
+        chain: makeChain(100n, 107n),
+        logs: [],
+    })
+    const repo = new InMemoryIndexerRepository();
 
-// })
+    const laps1 = await syncBatch({ client, repo, config })
+    expect(repo.blocks.has(104n)).toBe(true)
+    expect(laps1?.isCatchUp).toBe(false)
+    expect(repo.swaps.size).toBe(0)
+    expect(repo.lastIndexedBlock).toBe(104n)
 
-// test("", () => {
+    const laps2 = await syncBatch({ client, repo, config })
+    expect(repo.blocks.has(107n)).toBe(true)
+    expect(laps2?.isCatchUp).toBe(true)
+    expect(repo.swaps.size).toBe(0)
+    expect(repo.lastIndexedBlock).toBe(107n)
 
-
-// })
+    const lapsFinal = await syncBatch({ client, repo, config })
+    console.log(lapsFinal);
+    
+   expect(lapsFinal?.isCatchUp).toBe(undefined)
+})
 // test("", () => {
 
 
