@@ -53,7 +53,7 @@ export async function main(): Promise<{
             }
         }
 
-        
+        // aqui va a la base de adtos
 
         console.warn(`⚠️ Reorg detectado en bloque ${lastBlockInLocal.blockNumber}. Rebobinando estado...`)
         return { isCatchUp: false }
