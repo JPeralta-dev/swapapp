@@ -2,10 +2,10 @@
 import { requestExecute } from "viem/zksync";
 import { db as dbInstance } from "../db/index.js"
 import { blocks, swaps, syncState } from "../db/schemas.js"
-import { IndexedBlock, indexerRepository, SwapRecord } from "./ports.js"
+import { IndexedBlock, IndexerRepository, SwapRecord } from "./ports.js"
 import { desc, eq, gt } from "drizzle-orm";
 
-export class postgresRepositoryAdapter implements indexerRepository {
+export class postgresRepositoryAdapter implements IndexerRepository {
 
     constructor(private db: typeof dbInstance) { }
 

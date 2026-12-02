@@ -5,6 +5,27 @@ import { desc, eq, gt } from "drizzle-orm";
 import { blocks, swaps, syncState } from "../db/schemas.js";
 import { db } from "../db/index.js";
 import { uuidv7 } from "uuidv7"
+import { BlockchainClient, IndexerConfig, IndexerRepository } from "./ports.js";
+
+export async function syncBatch(deps: {
+    client: BlockchainClient;
+    repo: IndexerRepository;
+    config: IndexerConfig;
+}): Promise<{ isCatchUp: boolean } | undefined> {
+    const { client, repo, config } = deps;
+    // Ahora donde antes usabas db.select/db.transaction, llamas a:
+    // - await repo.getLastIndexedBlock()
+    // - await repo.getBlock(lastBlock)
+    // - await repo.getBlocksDesc()
+    // - await repo.rollbackTo(commonAncestor)
+    // - await repo.saveBatch({ blocks: arrayBlocks, swaps: cleanTransactions, toBlock })
+    // Y donde antes usabas env.START_BLOCK / env.MAX_BLOCK_RANGE, usas config.START_BLOCK / config.MAX_BLOCK_RANGE
+
+    
+    return { isCatchUp: toBlock >= currentBlock }
+}
+
+
 
 
 
