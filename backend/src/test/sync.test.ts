@@ -28,16 +28,44 @@ class InMemoryIndexerRepository implements IndexerRepository {
     getBlocksDesc(): Promise<IndexedBlock[]> {
         return new Promise((resolve) => {
             setTimeout(() => {
-                const result = [...this.blocks.values()].sort((a,b)=> Number(b.blockNumber) - Number(a.blockNumber) )
+                const result = [...this.blocks.values()].sort((a, b) => Number(b.blockNumber) - Number(a.blockNumber))
                 resolve(result)
             }, 2000)
         })
     }
     rollbackTo(commonAncestor: bigint): Promise<void> {
-        throw new Error("Method not implemented.");
+        return new Promise((resolve) => {
+            for (const [key, value] of this.blocks) {
+                if (value.blockNumber > commonAncestor) {
+                    this.blocks.delete(key)
+                }
+            }
+
+            for (const [key, value] of this.swapp) {
+                if (value.blockNumber > commonAncestor) {
+                    this.swapp.delete(key)
+                }
+            }
+
+            this.lastIndexedBlock = commonAncestor
+
+            resolve
+
+        })
     }
     saveBatch(params: { blocks: IndexedBlock[]; swaps: SwapRecord[]; toBlock: bigint; }): Promise<void> {
-        throw new Error("Method not implemented.");
+        return new Promise((resolve) => {
+            params.blocks.forEach((value) => {
+                this.blocks.set(value.blockNumber, value)
+            })
+
+            params.swaps.forEach((value) => {
+                this.swapp.set(`${value.txHash}:${value.logIndex}`, value)
+            })
+
+
+            this.lastIndexedBlock = params.toBlock
+        })
     }
 
 }
