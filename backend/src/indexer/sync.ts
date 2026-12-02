@@ -64,6 +64,7 @@ export async function syncBatch(deps: {
         fromBlock: lastBlock + 1n,
         toBlock
     })
+    
 
     
     // importante regla: cada transaccion puede estar un un bloque es decir si 10 transaccione eestan en un nbloque
