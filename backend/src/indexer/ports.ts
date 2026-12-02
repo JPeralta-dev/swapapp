@@ -35,7 +35,12 @@ export interface IndexerRepository {
 }
 
 export interface BlockchainClient {
-    getBlockNumber(): BigInt
-    getBlock(): BigInt
-    getLogs(): BigInt
+    getBlockNumber(): Promise<bigint>;
+    getBlock(args: { blockNumber: bigint }): Promise<{
+        number: bigint;
+        hash: `0x${string}`;
+        parentHash: `0x${string}`;
+        timestamp: bigint;
+    }>;
+    getLogs(args: {address: `0x${string}`, event: any, fromBlock: bigint, toBlock: bigint }): Promise<any[]>; // sencillo y compatible con viem sin pelear con genéricos gigantes
 }
