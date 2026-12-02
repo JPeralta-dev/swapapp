@@ -17,7 +17,7 @@ export async function syncBatch(deps: {
     // Y donde antes usabas env.START_BLOCK / env.MAX_BLOCK_RANGE, usas config.START_BLOCK / config.MAX_BLOCK_RANGE
     const currentBlock = await client.getBlockNumber()
     const existingBlock = await repo.getLastIndexedBlock()
-    const lastBlock = existingBlock ? existingBlock : config.START_BLOCK - 1n
+    const lastBlock = existingBlock ?? config.START_BLOCK - 1n
 
     if (currentBlock <= lastBlock) {
         console.log(`Al día con la blockchain (Bloque ${currentBlock}). Esperando...`);
