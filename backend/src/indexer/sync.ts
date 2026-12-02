@@ -53,22 +53,7 @@ export async function main(): Promise<{
             }
         }
 
-        await db.transaction(async (tx) => {
-
-
-            await tx
-                .delete(swaps)
-                .where(gt(swaps.blockNumber, commonAncestor))
-
-            await tx
-                .delete(blocks)
-                .where(gt(blocks.blockNumber, commonAncestor))
-
-            await tx
-                .update(syncState)
-                .set({ updatedAt: new Date(), lastIndexedBlock: commonAncestor })
-                .where(eq(syncState.id, "swapapp_indexer"))
-        })
+        
 
         console.warn(`⚠️ Reorg detectado en bloque ${lastBlockInLocal.blockNumber}. Rebobinando estado...`)
         return { isCatchUp: false }

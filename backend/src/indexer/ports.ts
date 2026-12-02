@@ -1,4 +1,4 @@
-type SwapRecord = { 
+export type SwapRecord = { 
     id: string;
     txHash: `0x${string}`;
     logIndex: number;
@@ -11,12 +11,14 @@ type SwapRecord = {
     timestamp: Date;
 }
 
-type IndexedBlock = {
+export type IndexedBlock = {
     blockNumber: bigint;
-    blockHash: `0x${string}`;
-    parentHash: `0x${string}`;
-    timestamp: bigint;
+    blockHash: string;
+    parentHash: string;
+    timestamp: Date;
 }
+
+    
 
 type indexerConfig = {
 
