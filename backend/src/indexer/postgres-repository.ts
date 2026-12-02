@@ -9,11 +9,11 @@ export class PostgresRepositoryAdapter implements IndexerRepository {
 
     async getLastIndexedBlock(): Promise<bigint | null> {
         const [row] = await this.db.select().from(syncState).where(eq(syncState.id,'swapapp_indexer'))
-        return row.lastIndexedBlock
+        return row?.lastIndexedBlock ?? null
     }
     async getBlock(blockNumber: bigint): Promise<IndexedBlock | null> {
         const [row] = await this.db.select().from(blocks).where(eq(blocks.blockNumber, blockNumber))
-        return row
+        return row ?? null
     }
     async getBlocksDesc(): Promise<IndexedBlock[]> {
         return await this.db.select().from(blocks).orderBy(desc(blocks.blockNumber))
@@ -48,7 +48,7 @@ export class PostgresRepositoryAdapter implements IndexerRepository {
                 .onConflictDoNothing()
                 .returning()
 
-            if (params.swaps.length > 1) {
+            if (params.swaps.length > 0) {
                 await tx
                     .insert(swaps)
                     .values(params.swaps)

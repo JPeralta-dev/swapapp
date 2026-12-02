@@ -24,15 +24,13 @@ process.on("SIGINT", async () => {
 })
 
 let consecutiveError = 0
-
+const clientBlockchainInstace = new BlockchainViemAdapter(client)
+const dbPostgresInstance = new PostgresRepositoryAdapter(db)
 // esta parte me genera dudas pero vamos a intentar resolverlo.
 while (isRunning) {
 
     try {
-        const clientBlockchainInstace = new BlockchainViemAdapter(client)
-        const dbPostgresInstance = new PostgresRepositoryAdapter(db)
-        
-        const result = await syncBatch({client: clientBlockchainInstace, repo: dbPostgresInstance, config: env })
+        const result = await syncBatch({ client: clientBlockchainInstace, repo: dbPostgresInstance, config: env })
         if (result?.isCatchUp) {
             await sleep(POLL_INTERVAL_MS)
         }
@@ -45,5 +43,5 @@ while (isRunning) {
             console.error("Indexer stopped after 3 failures")
         }
     }
-    
+
 }

@@ -1,4 +1,4 @@
-import env from "../config/env.js";
+import type env from "../config/env.js";
 
 export type SwapRecord = {
     id: string;

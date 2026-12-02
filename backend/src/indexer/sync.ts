@@ -58,10 +58,6 @@ export async function syncBatch(deps: {
         return { isCatchUp: false }
     }
 
-
-
-
-
     const logs = await client.getLogs({
         address: config.SWAPAPP_CONTRACT_ADDRESS, //contrato que vamos a estar observando
         event: parseAbiItem('event SwapToken(address indexed fromUser, address indexed tokenIn, address indexed tokenOut, uint256 amountIn, uint256 amountOut)'), // evento que vamos a observer
@@ -103,7 +99,7 @@ export async function syncBatch(deps: {
             tokenOut: val.args.tokenOut!,
             amountIn: val.args.amountIn!.toString(),
             amountOut: val.args.amountOut!.toString(),
-            timestamp: new Date(Number(block!.timestamp!) * 1000)
+            timestamp: block!.timestamp
         }
     })
 
