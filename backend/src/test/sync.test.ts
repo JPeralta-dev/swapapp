@@ -6,9 +6,9 @@ import type {
     SwapRecord,
 } from "../indexer/ports.js";
 
-import { afterAll, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 import { syncBatch } from "../indexer/sync.js";
-import { log } from "console";
+
 
 type FakeBlock = {
     number: bigint;
@@ -213,22 +213,29 @@ class FakeBlockchainClient implements BlockchainClient {
 // lkado de los test compleots
 
 const config = makeConfig({ START_BLOCK: 100n, MAX_BLOCK_RANGE: 5n });
-    const client = new FakeBlockchainClient({
-        chain: makeChain(100n, 112n),
-        logs: [makeSwapLog({ blockNumber: 102n })],
-    });
+const client = new FakeBlockchainClient({
+    chain: makeChain(100n, 112n),
+    logs: [makeSwapLog({ blockNumber: 102n })],
+});
 const repo = new InMemoryIndexerRepository();
-    
+
 // test 1 
 test("Range Blocks Correctly", async () => {
     const result = await syncBatch({ client, repo, config })
-    
+
     const resultSearchInrepo = await repo.getLastIndexedBlock()
     const [resultOrderByBlockNumber] = [...repo.swaps.values()]
-    
+
     expect(result?.isCatchUp).toBe(false) // Revisamos clarmaente si esta actualizado, es falso ya que empezamos desde 100n y si hay transaciones 
     expect(resultSearchInrepo).toBe(104n)// Validamos que el ultimo blcoque guardado es to block o hasta donde llego para tener el checkpoint si hay reorg tiene que se Toblock de la primera vuelta
     expect(resultOrderByBlockNumber.blockNumber).toBe(102n)// Validamos que solo exista un Swap que es el valido
+
+    expect(resultSearchInrepo).not.toBe(102n)
+
+    expect(repo.swaps.size).toBe(1)
+    expect(repo.blocks.size).toBe(2)
+
+    expect(repo.blocks.has(104n)).toBe(true)
 })
 
 // test("", () => {
