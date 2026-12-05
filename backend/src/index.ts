@@ -17,11 +17,15 @@ const errorTasks: unknown[] = []
 const POLL_INTERVAL_MS = 5000
 let isRunning = true
 
-process.on("SIGINT", async () => {
+async function shutdown(signal: NodeJS.Signals) {
+    console.log(`Received ${signal}. Shutting down indexer...`)
     isRunning = false
     await db.$client.end()
     process.exit(0)
-})
+}
+
+process.on("SIGINT", () => void shutdown("SIGINT"))
+process.on("SIGTERM", () => void shutdown("SIGTERM"))
 
 let consecutiveError = 0
 const clientBlockchainInstace = new BlockchainViemAdapter(client)

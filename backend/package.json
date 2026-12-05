@@ -5,6 +5,7 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:exercise": "tsx src/test/swap.mock.test.ts",
     "dev:exercise": "tsx src/test/swap.t.ts",
@@ -20,7 +21,8 @@
     "drizzle-orm": "^0.45.3",
     "pg": "^8.23.1",
     "uuidv7": "^1.2.1",
-    "viem": "^2.57.3"
+    "viem": "^2.57.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.4",

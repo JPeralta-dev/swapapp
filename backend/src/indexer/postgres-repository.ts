@@ -16,7 +16,7 @@ export class PostgresRepositoryAdapter implements IndexerRepository {
         return row ?? null
     }
     async getBlocksDesc(): Promise<IndexedBlock[]> {
-        return await this.db.select().from(blocks).orderBy(desc(blocks.blockNumber))
+        return await this.db.select().from(blocks).orderBy(desc(blocks.blockNumber)).limit(100)
     }
     async rollbackTo(commonAncestor: bigint): Promise<void> {
 
